@@ -10,15 +10,12 @@ class AffectedArea extends Model
     protected $table = 'affected_areas';
 
     protected $fillable = [
-        'user_id',
-        'name',
-        'description',
-        'geom', // Polygon WKT
+        'nama_area', 'jenis_bencana', 'tingkat_risiko',
+        'luas_ha', 'deskripsi', 'province_id', 'geom',
     ];
 
-    // Relasi ke user yang menginput data area terdampak
-    public function user(): BelongsTo
+    public function province(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(Province::class, 'province_id');
     }
 }

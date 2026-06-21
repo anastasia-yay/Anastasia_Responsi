@@ -281,17 +281,16 @@ class ChoroplethApiController extends Controller
 
 class HeatmapApiController extends Controller
 {
-    public function data(Request $request)
+        public function data(Request $request)
     {
-        $jenis = $request->input('jenis'); // null = semua
+        $jenis = $request->input('jenis');
 
-        // Sumber heatmap: titik kejadian bencana yang diinput user
+        // Ambil dari titik kejadian yang diinput user
         $query = DB::table('disaster_points')
             ->select(
                 DB::raw('ST_Y(geom) as lat'),
                 DB::raw('ST_X(geom) as lng'),
-                // Intensitas berdasarkan jumlah korban (min 0.3)
-                DB::raw('GREATEST(jumlah_korban::float / 10, 0.3) as intensity')
+                DB::raw('GREATEST(jumlah_korban::float / 10.0, 0.5) as intensity')
             )
             ->whereNotNull('geom');
 
@@ -303,23 +302,26 @@ class HeatmapApiController extends Controller
             ->map(fn($p) => [(float)$p->lat, (float)$p->lng, (float)$p->intensity])
             ->values();
 
-        // Fallback: jika titik sedikit, tambahkan centroid provinsi
-        // berdasarkan data statistik
-        if ($points->count() < 10) {
-            $statistik = DB::table('disaster_statistics as ds')
-                ->join('provinces as p', 'ds.province_id', '=', 'p.id')
-                ->where('ds.tahun', 2024)
-                ->select(
-                    'p.latitude as lat',
-                    'p.longitude as lng',
-                    DB::raw('ds.total_kejadian::float / 100 as intensity')
-                )
-                ->get()
-                ->map(fn($p) => [(float)$p->lat, (float)$p->lng, (float)$p->intensity]);
+        // Fallback ke data statistik BPS (pakai SUM kolom individual)
+        // karena total_kejadian mungkin 0
+        $fallback = DB::table('disaster_statistics as ds')
+            ->join('provinces as p', 'ds.province_id', '=', 'p.id')
+            ->where('ds.tahun', 2024)
+            ->select(
+                'p.latitude as lat',
+                'p.longitude as lng',
+                DB::raw('(ds.banjir + ds.cuaca_ekstrem + ds.erupsi_gunung_api +
+                        ds.gelombang_pasang_abrasi + ds.gempa_bumi +
+                        ds.kebakaran_hutan_lahan + ds.kekeringan +
+                        ds.tanah_longsor + ds.tsunami)::float / 100.0 as intensity')
+            )
+            ->get()
+            ->map(fn($p) => [(float)$p->lat, (float)$p->lng, max((float)$p->intensity, 0.1)])
+            ->values();
 
-            $points = $points->merge($statistik)->values();
-        }
+        // Gabungkan titik user + data statistik provinsi
+        $allPoints = $points->merge($fallback)->values();
 
-        return response()->json($points);
+        return response()->json($allPoints);
     }
 }

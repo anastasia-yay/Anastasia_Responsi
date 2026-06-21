@@ -10,15 +10,12 @@ class EvacuationRoute extends Model
     protected $table = 'evacuation_routes';
 
     protected $fillable = [
-        'user_id',
-        'name',
-        'description',
-        'geom', // LineString WKT
+        'nama_jalur', 'jenis_bencana', 'status',
+        'panjang_km', 'keterangan', 'province_id', 'geom',
     ];
 
-    // Relasi ke user yang menginput data jalur evakuasi
-    public function user(): BelongsTo
+    public function province(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(Province::class, 'province_id');
     }
 }
