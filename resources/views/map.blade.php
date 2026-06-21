@@ -1,5 +1,5 @@
 {{-- resources/views/map.blade.php --}}
-@extends('layouts.app')
+@extends('layouts.main')
 
 @section('title', 'Peta Bencana Nasional')
 
